@@ -909,6 +909,14 @@ impl<'a, 'gc> Activation<'a, 'gc> {
 
     #[inline(always)]
     fn timeout_check(&mut self) -> Result<(), Error<'gc>> {
+        if let Some(guard) = self.context.script_guard.as_mut()
+            && guard()
+        {
+            return Err(
+                "A script in this movie has taken too long to execute and has been terminated."
+                    .into(),
+            );
+        }
         *self.context.actions_since_timeout_check += 1;
         if *self.context.actions_since_timeout_check >= 10000 {
             *self.context.actions_since_timeout_check = 0;

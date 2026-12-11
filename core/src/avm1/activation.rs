@@ -529,6 +529,11 @@ impl<'a, 'gc> Activation<'a, 'gc> {
         data: &'b SwfSlice,
         reader: &mut Reader<'b>,
     ) -> Result<FrameControl<'gc>, Error<'gc>> {
+        if let Some(guard) = self.context.script_guard.as_mut()
+            && guard()
+        {
+            return Err(Error::ExecutionTimeout);
+        }
         *self.context.actions_since_timeout_check += 1;
         if *self.context.actions_since_timeout_check >= 2000 {
             *self.context.actions_since_timeout_check = 0;

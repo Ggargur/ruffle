@@ -315,6 +315,9 @@ enum RunState {
     Stepping,
 }
 
+/// A check run before every script action; see [`Player::set_script_guard`].
+pub type ScriptGuard = Box<dyn FnMut() -> bool>;
+
 pub struct Player {
     /// The version of the player we're emulating.
     ///
@@ -358,6 +361,10 @@ pub struct Player {
     frame_rate: f64,
     forced_frame_rate: bool,
     actions_since_timeout_check: u32,
+
+    /// A check run before every AVM1 action and AVM2 instruction, if set.
+    /// See [`Player::set_script_guard`].
+    script_guard: Option<ScriptGuard>,
 
     frame_phase: FramePhase,
 
@@ -2346,6 +2353,7 @@ impl Player {
                 frame_rate: &mut this.frame_rate,
                 forced_frame_rate: this.forced_frame_rate,
                 actions_since_timeout_check: &mut this.actions_since_timeout_check,
+                script_guard: &mut this.script_guard,
                 frame_phase: &mut this.frame_phase,
                 stub_tracker: &mut this.stub_tracker,
                 stream_manager,
@@ -2533,6 +2541,18 @@ impl Player {
 
     pub fn set_max_execution_duration(&mut self, max_execution_duration: Duration) {
         self.max_execution_duration = max_execution_duration
+    }
+
+    /// Sets (or with `None` removes) a check run before every AVM1 action
+    /// and every AVM2 instruction. When it returns `true`, the running
+    /// script stops as if it had run out of time (`ExecutionTimeout`).
+    ///
+    /// Unlike the time limit, which is only looked at every few thousand
+    /// actions, this sees every action: an embedder can use it for an
+    /// action budget or a memory cap that is enforced before a runaway
+    /// script gets far.
+    pub fn set_script_guard(&mut self, guard: Option<ScriptGuard>) {
+        self.script_guard = guard;
     }
 
     pub fn callstack(&self) -> StaticCallstack {
@@ -3102,6 +3122,7 @@ impl PlayerBuilder {
                 time_til_next_timer: None,
                 max_execution_duration: self.max_execution_duration,
                 actions_since_timeout_check: 0,
+                script_guard: None,
 
                 // Input
                 input: InputManager::new(self.gamepad_button_mapping),

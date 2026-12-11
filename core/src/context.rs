@@ -218,6 +218,10 @@ pub struct UpdateContext<'gc> {
     /// Amount of actions performed since the last timeout check
     pub actions_since_timeout_check: &'gc mut u32,
 
+    /// The embedder's check run before every action
+    /// ([`crate::Player::set_script_guard`]).
+    pub script_guard: &'gc mut Option<crate::player::ScriptGuard>,
+
     /// The current frame processing phase.
     ///
     /// If we are not doing frame processing, then this is `FramePhase::Enter`.
